@@ -1,0 +1,45 @@
+name: Build & Test (Maven / Tomcat WAR)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: [ '17', '21' ]   # LTS JDKs commonly used with Jakarta EE / Tomcat 10+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java ${{ matrix.java }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+
+      - name: Build & test
+        run: mvn -B -ntp clean verify
+
+      - name: Upload test reports (Surefire)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-jdk-${{ matrix.java }}
+          path: |
+            **/target/surefire-reports/**
+            **/target/failsafe-reports/**
+
+      - name: Upload WAR artifact
+        if: ${{ matrix.java == '17' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: webapp-war
+          path: target/*.war
+          if-no-files-found: ignore
